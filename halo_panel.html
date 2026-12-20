@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Halo USB Light</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f7;color:#18222e;font:15px/1.5 system-ui,sans-serif}main{max-width:1000px;margin:32px auto;padding:0 20px}header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}h1{font-size:28px;margin:0;letter-spacing:-.7px}h2{font-size:16px;margin:0 0 15px}section{background:white;border:1px solid #dee4eb;border-radius:14px;padding:20px;margin-bottom:16px;min-width:0}label{display:block;font-size:13px;font-weight:600;color:#475569;margin-bottom:5px}button,select,input{font:inherit}button,select{border:1px solid #cbd5e1;border-radius:8px;background:white;padding:9px 13px;color:#18222e;min-width:0}button{cursor:pointer;font-weight:600}button:hover:not(:disabled){border-color:#64748b;background:#f1f5f9}button:disabled{opacity:.45;cursor:not-allowed}button.primary{background:#172b42;color:white;border-color:#172b42}button.primary:hover:not(:disabled){background:#304965}.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.grow{flex:1;min-width:100px}.grid{display:grid;grid-template-columns:1.1fr 1fr;gap:16px}.state-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.state-grid button{display:flex;align-items:center;justify-content:center;gap:8px;padding:13px 5px}.dot{width:10px;height:10px;border-radius:50%;display:inline-block;background:var(--color,#aab4bf)}#status{font-size:13px;border-radius:20px;background:#e5e9ee;padding:7px 12px;text-align:right}#status.connected{background:#dcfce7;color:#166534}.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}.fields select{width:100%}input[type=color]{width:100%;height:42px;border:1px solid #cbd5e1;border-radius:8px;background:white;padding:4px}input[type=range]{width:100%;accent-color:#385a7c}.hint{font-size:12px;color:#64748b;margin:12px 0 0}.slider{margin-bottom:14px}.slider label{display:flex;justify-content:space-between}.slider .row{flex-wrap:nowrap}.slider button{padding:7px 12px}.traffic{background:#172331;color:#c3d7ea;font:12px/1.6 ui-monospace,monospace;border-radius:8px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;height:170px;overflow:auto;margin:12px 0 0}.error{color:#b91c1c;min-height:1.3em;margin:0 0 8px;font-size:13px}footer{color:#64748b;font-size:12px;text-align:center;margin:20px 0}@media(max-width:680px){.grid{grid-template-columns:1fr}.state-grid{grid-template-columns:repeat(2,1fr)}header{align-items:flex-start}}
+
+.card-demo{border-color:#bacddd;padding:22px}.demo-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}.demo-head h2{margin-bottom:12px;font-size:20px}.demo-display{display:flex;gap:16px;align-items:center;border:1px solid #dce4ec;background:#f8fafc;border-radius:12px;padding:18px;margin-bottom:14px}.demo-light{height:48px;width:48px;flex:0 0 48px;border-radius:50%;background:#d1d5db;border:5px solid #e5e7eb}.demo-display[data-stage=ready] .demo-light{background:#1683ff;border-color:#dbeafe;box-shadow:0 0 16px #1683ff65}.demo-display[data-stage=reading] .demo-light{background:#f5bc00;border-color:#fef3c7;animation:card-pulse .4s alternate infinite}.demo-display[data-stage=success] .demo-light{background:#16a34a;border-color:#dcfce7;box-shadow:0 0 16px #16a34a65}.demo-display[data-stage=failed] .demo-light{background:#dc2626;border-color:#fee2e2;animation:card-pulse .4s alternate infinite}@keyframes card-pulse{to{opacity:.35}}@media(prefers-reduced-motion:reduce){.demo-light{animation:none!important}}.demo-text strong{display:block;font-size:20px}.demo-text span{font-size:13px;color:#64748b}.demo-buttons{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.demo-buttons button{text-align:left;padding:12px;display:flex;flex-direction:column;gap:3px;border-left:4px solid var(--accent)}.demo-buttons button span{font-size:11px;color:#64748b;font-weight:500}.demo-buttons button[aria-pressed=true]{background:#f1f5f9;box-shadow:inset 0 0 0 1px var(--accent)}.demo-buttons button[data-stage=ready]{--accent:#1683ff}.demo-buttons button[data-stage=reading]{--accent:#eab308}.demo-buttons button[data-stage=success]{--accent:#16a34a}.demo-buttons button[data-stage=failed]{--accent:#dc2626}@media(max-width:680px){.demo-buttons{grid-template-columns:repeat(2,1fr)}}
+</style></head>
+<body><main>
+<header><h1>Halo USB Light</h1><span id="status">Disconnected</span></header>
+<section><h2>USB connection</h2><div class="row"><select id="port" class="grow" aria-label="USB serial port"></select><button id="scan">Scan</button><button id="connect" class="primary">Connect</button></div><p class="hint">Connect a data-capable USB cable. No vendor software is required.</p></section>
+<p class="error" id="error" role="alert"></p>
+<section class="card-demo" aria-labelledby="card-heading">
+<div class="demo-head"><h2 id="card-heading">Card reader simulation</h2><span class="hint">Manual demo</span></div>
+<div class="demo-display" id="cardDisplay" data-stage="" aria-live="polite"><div class="demo-light" aria-hidden="true"></div><div class="demo-text"><strong id="cardTitle">Card reader ready for demo</strong><span id="cardDetail">Connect the USB light, then select a step.</span></div></div>
+<div class="demo-buttons">
+<button class="needs-device" data-stage="ready" aria-pressed="false">Ready / Reset<span>Blue · silent</span></button>
+<button class="needs-device" data-stage="reading" aria-pressed="false">Place card / Reading<span>Yellow flashing · silent</span></button>
+<button class="needs-device" data-stage="success" aria-pressed="false">Read successful<span>Green · OK tone</span></button>
+<button class="needs-device" data-stage="failed" aria-pressed="false">Read failed<span>Red flashing · warning tone</span></button>
+</div>
+<p class="hint">Simulates card events only; no card data is read. Success returns to ready after about 5 seconds on the light. Failed reads automatically reset after 5 seconds unless another state is selected. Result buttons enable the buzzer and use the current volume.</p>
+</section>
+<section><h2>Device states</h2><div id="states" class="state-grid"></div></section>
+<div class="grid">
+<section><h2>Custom light effect</h2><div class="fields"><div><label for="state">State</label><select id="state"></select></div><div><label for="effect">Effect</label><select id="effect"><option>default</option><option>solid</option><option>blink</option><option>breathe</option><option>off</option></select></div><div><label for="color">RGB color</label><input type="color" id="color" value="#ffd400"></div><div><label for="speed">Speed</label><select id="speed"><option>slow</option><option selected>medium</option><option>fast</option></select></div></div><div class="row"><button class="primary needs-device" id="apply">Apply &amp; show</button><button class="needs-device" id="reset">Restore defaults</button></div><p class="hint">Applies the entire six-state profile. Choose BUSY for continuous display.</p></section>
+<section><h2>Brightness &amp; sound</h2><div class="slider"><label for="bright">Brightness level <output id="brightVal">90</output></label><div class="row"><input type="range" id="bright" min="0" max="300" value="90"><button class="needs-device" id="brightApply">Apply</button></div></div><div class="slider"><label for="volume">Volume <output id="volumeVal">100</output></label><div class="row"><input type="range" id="volume" min="0" max="100" value="100"><button class="needs-device" id="volumeApply">Apply</button></div></div><div class="row"><button id="buzzerOn" class="needs-device">Buzzer on</button><button id="buzzerOff" class="needs-device">Buzzer off</button><span id="buzzerStatus"></span></div><div class="row" style="margin-top:10px"><select id="sound" class="grow" aria-label="Sound"></select><button class="needs-device" id="play">Play</button><button class="needs-device" id="stop">Stop</button></div></section>
+</div>
+<section><div class="row" style="justify-content:space-between"><h2 style="margin:0">USB traffic</h2><button class="needs-device" id="query">Read status &amp; settings</button></div><pre class="traffic" id="log">No USB traffic yet.</pre></section>
+<footer>Local USB CDC · 115200 baud · 8N1</footer>
+</main><script>
+const token="__TOKEN__", initialPort=__INITIAL_PORT__, $=id=>document.getElementById(id);
+const names=["IDLE","BUSY","SUCCESS","WAIT_CONFIRM","ERROR","OFF"], labels=["Idle","Busy","Success","Wait / confirm","Error","Off"], colors=["#00c853","#ffd400","#00c853","#ffd400","#e54545","#aab4bf"];
+let effects={}, latest={}, busy=false, lastSettings="", firstPoll=true;
+async function api(path,body){const r=await fetch(path,{method:body?"POST":"GET",headers:{"X-Halo-Token":token,"Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});const data=await r.json();if(!r.ok)throw Error(data.error);return data}
+async function act(action,extra={}){if(busy)return;busy=true;$("error").textContent="";try{await api("/api/action",{action,...extra});await poll()}catch(e){$("error").textContent=e.message}finally{busy=false}}
+function option(select,value,label=value){const o=document.createElement("option");o.value=value;o.textContent=label;select.append(o)}
+names.forEach((s,i)=>{option($("state"),s,labels[i]);effects[s]=["default",["#00ff00","#ffd400","#00ff00","#ffd400","#ff0000","#000000"][i],"medium"];const b=document.createElement("button");b.className="needs-device";const d=document.createElement("span");d.className="dot";d.style.setProperty("--color",colors[i]);b.append(d,document.createTextNode(labels[i]));b.onclick=()=>act("state",{state:s});$("states").append(b)});
+$("state").value="BUSY";
+function loadEffect(){const [effect,color,speed]=effects[$("state").value];$("effect").value=effect;$("color").value=color;$("speed").value=speed}
+$("state").onchange=loadEffect;
+"OFF CLASSIC UP DOWN OK ALERT SOFT CHIME POP DONE MELODY_RISE MELODY_HAPPY MELODY_CALM MELODY_READY MELODY_ODE MELODY_FRERE MELODY_ARCADE MELODY_LEVELUP MELODY_COIN MELODY_FANFARE MELODY_TWINKLE MELODY_SCALE MELODY_MINUET MELODY_TURKISH MELODY_FUR_ELISE MELODY_ARCADE2 MELODY_JUMP MELODY_STAGE MELODY_BONUS MELODY_GAMEOVER MELODY_PUZZLE MELODY_CHIPTUNE".split(" ").forEach(s=>option($("sound"),s));$("sound").value="UP";
+async function scan(){try{const ports=await api("/api/ports");const old=$("port").value||initialPort;$("port").replaceChildren();ports.forEach(x=>option($("port"),x));if(ports.includes(old))$("port").value=old;if(!ports.length)option($("port"),"","No USB ports detected")}catch(e){$("error").textContent=e.message}}
+$("scan").onclick=scan;
+$("connect").onclick=()=>latest.active?act("disconnect"):act("connect",{port:$("port").value});
+$("apply").onclick=async()=>{await act("effect",{state:$("state").value,effect:$("effect").value,color:$("color").value,speed:$("speed").value})};
+$("reset").onclick=async()=>{await act("reset");loadEffect()};
+for(const id of ["bright","volume"]){$(id).oninput=()=>$(id+"Val").textContent=$(id).value;$(id+"Apply").onclick=()=>act(id==="bright"?"brightness":"volume",{value:Number($(id).value)})}
+$("buzzerOn").onclick=()=>act("buzzer",{value:true});$("buzzerOff").onclick=()=>act("buzzer",{value:false});$("play").onclick=()=>act("sound",{name:$("sound").value});$("stop").onclick=()=>act("sound",{name:"OFF"});$("query").onclick=()=>act("query");
+const cardText={
+  ready:["Ready — present card","Last simulated event · blue steady light"],
+  reading:["Reading card…","Last simulated event · yellow flashing light"],
+  success:["Card read successful","Last simulated event · green light and OK tone"],
+  failed:["Card read failed","Red flashing light and warning tone · returning to Ready in 5 seconds"]
+};
+const cardButtons=document.querySelectorAll(".demo-buttons button");
+cardButtons.forEach(b=>b.onclick=()=>act("card",{stage:b.dataset.stage}));
+function showCard(d){
+  const stage=d.connected?d.card_stage:null;
+  const text=cardText[stage]||["Card reader ready for demo",d.connected?"Select Ready / Reset to begin.":"Connect the USB light, then select a step."];
+  $("cardDisplay").dataset.stage=stage||"";
+  $("cardTitle").textContent=text[0];$("cardDetail").textContent=text[1];
+  cardButtons.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.stage===stage)));
+}
+async function poll(){try{const d=await api("/api/status");latest=d;effects=d.effects;showCard(d);if(firstPoll){loadEffect();firstPoll=false}$("status").textContent=d.status;$("status").className=d.connected?"connected":"";$("connect").textContent=d.active?"Disconnect":"Connect";$("connect").disabled=d.status==="Disconnecting…";$("port").disabled=d.active;document.querySelectorAll(".needs-device").forEach(b=>b.disabled=!d.connected);const sig=JSON.stringify(d.settings);if(sig!==lastSettings){lastSettings=sig;const s=d.settings;if("BRIGHTNESS_LEVEL"in s||"BRIGHTNESS"in s){$("bright").value=s.BRIGHTNESS_LEVEL??Number(s.BRIGHTNESS)*3;$("brightVal").textContent=$("bright").value}if("BUZZER_VOLUME"in s){$("volume").value=s.BUZZER_VOLUME;$("volumeVal").textContent=$("volume").value} $("buzzerStatus").textContent=s.BUZZER?"Device: "+s.BUZZER:""}const log=$("log"), text=d.log.join("\n")||"No USB traffic yet.";if(log.textContent!==text){log.textContent=text;log.scrollTop=log.scrollHeight}}catch(e){$("error").textContent="Panel server unavailable: "+e.message;document.querySelectorAll(".needs-device").forEach(b=>b.disabled=true)}}
+document.querySelectorAll(".needs-device").forEach(b=>b.disabled=true);loadEffect();scan();poll();setInterval(poll,750);
+</script></body></html>
