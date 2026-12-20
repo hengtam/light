@@ -1,19 +1,19 @@
-# Halo USB Light — standalone Python control panel
+# Halo Light — standalone Python control panel
 
-Control the AgentCore Halo RGB status light directly over USB, without running or installing AgentCoreHalo, a background service, AI hooks or Rosetta. The supplied `util/` directory was examined statically and has not been modified.
+Control the AgentCore Halo RGB status light directly over USB or Bluetooth (SPP serial port), without running or installing AgentCoreHalo, a background service, AI hooks or Rosetta. The supplied `util/` directory was examined statically and has not been modified.
 
 ## Run on macOS
 
-Plug in the light with a **data-capable** USB cable, switch it to USB mode if necessary, and close any other serial utility. In Terminal:
+Connect the light by **data-capable USB cable** (USB mode), or pair `AgentCore-Halo` in macOS Bluetooth settings (Bluetooth mode), and close any other serial utility. In Terminal:
 
 ```sh
 cd /Users/hengtam/work/light
 python3 halo_panel.py
 ```
 
-Select the USB port and click **Connect**. On the inspected Mac the matching device was `/dev/cu.usbmodem1201` (Jieli Technology, VID/PID 4C4A:4155). The port name can change after unplugging.
+Select the detected port and click **Connect**. USB devices appear as names like `/dev/cu.usbmodem1201` (Jieli Technology, VID/PID 4C4A:4155). Paired Bluetooth devices appear as `/dev/cu.<device-name>`, for example `/dev/cu.AgentCore-Halo`; detection matches device names containing `AgentCore` or `Halo`. Connect goes through macOS's `IOBluetooth` RFCOMM API directly rather than the `/dev/cu` Bluetooth node, because that node can stop responding after a disconnect. The first Bluetooth connection asks macOS for permission (Terminal/Python → Bluetooth); click **Allow** (or enable it later in System Settings → Privacy & Security → Bluetooth). The light uses one transport at a time, so switch it to Bluetooth mode if it does not answer over Bluetooth. Port names can change after unplugging or re-pairing. Run `python3 halo_panel.py --list` to see the current candidates.
 
-No pip packages are needed on macOS/Linux. The panel opens in your default browser and runs a local-only HTTP server. No Tkinter is required. Press Ctrl+C in Terminal to stop the panel. Linux may require serial-device permissions. Windows additionally requires `python -m pip install pyserial`.
+No pip packages are needed on macOS/Linux. The panel opens in your default browser and runs a local-only HTTP server. No Tkinter is required. Press Ctrl+C in Terminal to stop the panel. Linux may require serial-device permissions; Bluetooth on Linux additionally needs a paired device exposed as `/dev/rfcomm*` (for example via `rfcomm bind`). Windows additionally requires `python -m pip install pyserial`; paired Bluetooth SPP devices appear as virtual COM ports and are detected alongside USB serial ports.
 
 ## Card reader simulation
 
@@ -33,7 +33,7 @@ A result enables the buzzer and uses the current device volume (set volume above
 - **Device states:** send the six firmware states directly. The UI does not emulate firmware animations.
 - **Custom effect:** choose a state, RGB color, effect and speed; click Apply & show. The panel sends a full six-state RAM profile (other states start with defaults; edits are retained while the panel is open). Restore default effects resets that profile. BUSY is suitable for a continuous custom display; SUCCESS normally reverts to IDLE after five seconds, and IDLE may auto-off after ten minutes.
 - **Brightness & sound:** read the current device preferences at connection, change the 0–300 brightness level, 0–100 volume, enable/disable buzzer, and preview or stop a sound. These hardware settings may persist on the device; nothing is changed automatically upon connection.
-- **USB traffic:** inspect outgoing commands and incoming firmware messages. Read settings/status is a non-mutating query.
+- **Serial traffic:** inspect outgoing commands and incoming firmware messages. Read settings/status is a non-mutating query.
 - Disconnect only releases the serial port; use OFF first if you want the light turned off. The firmware may have its own behavior on disconnect.
 
 ## Read-only diagnostics (no GUI)
@@ -44,13 +44,13 @@ python3 halo_panel.py --query --port /dev/cu.usbmodem1201
 python3 -m unittest discover -s tests -v
 ```
 
-Connection requires `HELLO:OK`; the panel will not send lighting or audio commands before this confirmation. If the device does not answer, check the cable, selected port and competing software. The panel intentionally does not implement firmware updates, Bluetooth, AI hooks or device name changes.
+Connection requires `HELLO:OK`; the panel will not send lighting or audio commands before this confirmation. If the device does not answer, check the cable or Bluetooth pairing, the selected port and competing software. The panel intentionally does not implement firmware updates, AI hooks or device name changes.
 
 ## Protocol analysis
 
 Sources: [Quick start](https://abc.buildfpga.com/halo/index.html), [Advanced guide](https://abc.buildfpga.com/halo/advanced-guide.html), and local macOS v2.5.2 executable under `util/AgentCoreHalo-mac-v2.5.2/AgentCoreHalo.app/Contents/MacOS/AgentCoreHalo`. That binary contains a PyInstaller archive (Python 3.8). Its embedded PYZ table and marshalled code objects were examined without executing vendor code. The relevant module is `service.agentcore_serial_service`; specific symbols include `open_serial_port`, `write_line_to_esp32`, `serial_worker`, `build_light_config_line`, `parse_device_hardware_settings`, and `SharedState.queue_sound_for_state`. The implementation is independent, using only the recovered protocol, not vendor application code or UI assets.
 
-**Transport:** USB CDC serial, baud 115200, 8N1, DTR asserted, RTS deasserted, no flow control, 1.5s settle delay. UTF-8/ASCII commands with LF terminators, no binary framing or checksum observed. Read replies by line and tolerate CRLF and packet fragmentation.
+**Transport:** USB CDC serial or Bluetooth SPP serial, baud 115200, 8N1, DTR asserted, RTS deasserted, no flow control, 1.5s settle delay. The Bluetooth transport uses the same line protocol as USB: macOS exposes paired SPP devices as `/dev/cu.<device-name>`, Linux as `/dev/rfcomm*`, and Windows as a Bluetooth virtual COM port. UTF-8/ASCII commands with LF terminators, no binary framing or checksum observed. Read replies by line and tolerate CRLF and packet fragmentation.
 
 | Command (append LF) | Meaning |
 |---|---|
@@ -91,4 +91,4 @@ finally:
 
 ## Verification
 
-Nineteen protocol/controller unit tests passed, along with a real POSIX pseudoterminal handshake. Python compilation and JavaScript syntax checks passed. The restricted environment also denied binding a local HTTP socket, so the browser interface could not be launched here. The USB device was detected, but the restricted development environment denied opening the physical serial port (Operation not permitted). No physical lamp behavior or firmware acknowledgement has been verified; run the read-only diagnostic locally to verify before testing light effects.
+Twenty-three protocol/controller unit tests passed, including port detection for USB and Bluetooth on macOS/Linux/Windows. A real read-only query over the paired Bluetooth port `/dev/cu.AgentCore-Halo` succeeded (`HELLO:OK`, `STATUS:IDLE,...`), and three repeated connect/disconnect cycles through the macOS RFCOMM bridge completed successfully. Earlier verification also covered a real POSIX pseudoterminal handshake. USB physical lamp behavior and firmware acknowledgements have not been re-verified in this update; run the read-only diagnostic locally before testing light effects.

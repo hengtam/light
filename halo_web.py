@@ -1,5 +1,6 @@
 """Loopback-only, dependency-free browser control panel."""
 import json
+import os
 import queue
 import secrets
 import threading
@@ -52,19 +53,22 @@ class Controller:
             if self.worker is not None:
                 raise ValueError("Already connected or connecting")
             if port not in p.ports():
-                raise ValueError("Select a detected USB serial port")
+                raise ValueError("Select a detected USB or Bluetooth serial port")
             self.commands = queue.Queue()
             self.settings = {}
             self.card_stage = None
             self.card_reset_at = None
-            self.state = "Connecting…"
+            mac_bluetooth = (os.name != "nt" and os.uname().sysname == "Darwin"
+                             and p.is_bluetooth_port(port))
+            self.state = ("Connecting… (allow Bluetooth if macOS prompts)"
+                          if mac_bluetooth else "Connecting…")
             self.worker = threading.Thread(target=self._run, args=(port,), daemon=True)
             self.worker.start()
 
     def _run(self, path):
         port = None
         try:
-            port = p.SerialPort(path)
+            port = p.open_port(path)
             halo = p.Halo(port, self.record)
             halo.handshake()
             halo.send("GET_SETTINGS")

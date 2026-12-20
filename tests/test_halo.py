@@ -1,4 +1,6 @@
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 import halo_protocol as p
 
 
@@ -70,6 +72,55 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(p.parse_settings("SETTINGS:BRIGHTNESS_LEVEL:90,BUZZER:ON,BUZZER_VOLUME:60"),
                          {"BRIGHTNESS_LEVEL": "90", "BUZZER": "ON", "BUZZER_VOLUME": "60"})
         self.assertEqual(p.parse_settings("STATUS:BUSY"), {})
+
+    def test_darwin_ports_include_usb_and_bluetooth(self):
+        devices = {
+            "/dev/cu.usbmodem*": ["/dev/cu.usbmodem1201"],
+            "/dev/cu.usbserial*": [],
+            "/dev/cu.wchusbserial*": [],
+            "/dev/cu.SLAB_USBtoUART*": [],
+            "/dev/cu.*": [
+                "/dev/cu.usbmodem1201",
+                "/dev/cu.AgentCore-Halo",
+                "/dev/cu.MINORIII",
+                "/dev/cu.Bluetooth-Incoming-Port",
+                "/dev/cu.Halo-Lamp",
+            ],
+        }
+        with patch("halo_protocol.glob.glob", side_effect=lambda pattern: devices[pattern]):
+            self.assertEqual(p._darwin_ports(), [
+                "/dev/cu.AgentCore-Halo",
+                "/dev/cu.Halo-Lamp",
+                "/dev/cu.usbmodem1201",
+            ])
+
+    def test_linux_ports_include_rfcomm(self):
+        devices = {
+            "/dev/ttyACM*": ["/dev/ttyACM0"],
+            "/dev/ttyUSB*": ["/dev/ttyUSB1"],
+            "/dev/rfcomm*": ["/dev/rfcomm0"],
+        }
+        with patch("halo_protocol.glob.glob", side_effect=lambda pattern: devices[pattern]):
+            self.assertEqual(p._linux_ports(),
+                             ["/dev/rfcomm0", "/dev/ttyACM0", "/dev/ttyUSB1"])
+
+    def test_windows_port_candidates(self):
+        usb = SimpleNamespace(vid=0x4C4A, hwid="USB VID:PID=4C4A:4155", description="USB Serial")
+        bluetooth = SimpleNamespace(vid=None, hwid=r"BTHENUM\{00001101-0000-1000-8000-00805F9B34FB}",
+                                    description="Standard Serial over Bluetooth link (COM5)")
+        other = SimpleNamespace(vid=None, hwid="ACPI\\PNP0501", description="Communications Port (COM1)")
+        self.assertTrue(p._windows_port_candidate(usb))
+        self.assertTrue(p._windows_port_candidate(bluetooth))
+        self.assertFalse(p._windows_port_candidate(other))
+
+    def test_bluetooth_port_detection(self):
+        for path in ("/dev/cu.AgentCore-Halo", "/dev/cu.Halo-Lamp",
+                     "/dev/rfcomm0", "/dev/tty.AgentCore-Halo"):
+            with self.subTest(path=path):
+                self.assertTrue(p.is_bluetooth_port(path))
+        for path in ("/dev/cu.usbmodem1201", "/dev/ttyUSB0", "/dev/cu.MINORIII"):
+            with self.subTest(path=path):
+                self.assertFalse(p.is_bluetooth_port(path))
 
 
 if __name__ == "__main__":

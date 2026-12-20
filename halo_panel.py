@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A standalone local browser panel for AgentCore Halo USB lights."""
+"""A standalone local browser panel for AgentCore Halo lights (USB or Bluetooth)."""
 import argparse
 import time
 import halo_protocol as p
@@ -7,8 +7,8 @@ import halo_protocol as p
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--list", action="store_true", help="List candidate USB serial ports")
-    parser.add_argument("--port", help="USB serial port to select")
+    parser.add_argument("--list", action="store_true", help="List candidate USB and Bluetooth serial ports")
+    parser.add_argument("--port", help="USB or Bluetooth serial port to select")
     parser.add_argument("--query", action="store_true", help="Read status/settings without changing them")
     args = parser.parse_args()
     if args.list:
@@ -19,7 +19,7 @@ def main():
         path = args.port or (candidates[0] if len(candidates) == 1 else None)
         if not path:
             parser.error("Specify --port (use --list to find candidates)")
-        port = p.SerialPort(path)
+        port = p.open_port(path)
         try:
             halo = p.Halo(port, lambda direction, line: print(direction, line))
             halo.handshake()

@@ -1,4 +1,4 @@
-"""Standalone AgentCore Halo v2.5.2 USB CDC protocol and serial transport."""
+"""Standalone AgentCore Halo v2.5.2 USB CDC / Bluetooth SPP protocol and serial transport."""
 import glob
 import os
 import re
@@ -69,18 +69,64 @@ def parse_settings(line):
             for k, sep, v in [field.partition(":")] if sep}
 
 
+BLUETOOTH_NAME_HINTS = ("agentcore", "halo")
+
+
+def _darwin_ports():
+    """USB CDC ports plus paired Bluetooth SPP serial devices on macOS."""
+    patterns = ("/dev/cu.usbmodem*", "/dev/cu.usbserial*", "/dev/cu.wchusbserial*",
+                "/dev/cu.SLAB_USBtoUART*")
+    found = {path for pattern in patterns for path in glob.glob(pattern)}
+    # macOS exposes paired Bluetooth serial devices as /dev/cu.<device-name>.
+    # The light defaults to AgentCore-Halo; also match common renames.
+    found.update(path for path in glob.glob("/dev/cu.*")
+                 if any(hint in os.path.basename(path).lower()
+                        for hint in BLUETOOTH_NAME_HINTS))
+    return sorted(found)
+
+
+def _linux_ports():
+    """USB CDC ports plus BlueZ RFCOMM Bluetooth serial devices on Linux."""
+    patterns = ("/dev/ttyACM*", "/dev/ttyUSB*", "/dev/rfcomm*")
+    return sorted({path for pattern in patterns for path in glob.glob(pattern)})
+
+
+def _windows_port_candidate(port):
+    """True for USB serial ports and Bluetooth SPP virtual COM ports."""
+    if getattr(port, "vid", None) is not None:
+        return True
+    hwid = str(getattr(port, "hwid", "") or "").upper()
+    description = str(getattr(port, "description", "") or "").upper()
+    return "BTHENUM" in hwid or "BLUETOOTH" in description
+
+
+def is_bluetooth_port(path):
+    name = os.path.basename(path).lower()
+    if name.startswith("rfcomm"):
+        return True
+    return any(hint in name for hint in BLUETOOTH_NAME_HINTS)
+
+
+def open_port(path):
+    """Open a USB serial or Bluetooth SPP port."""
+    if os.name != "nt" and os.uname().sysname == "Darwin" and is_bluetooth_port(path):
+        from halo_mac_bt import MacBluetoothPort
+        return MacBluetoothPort(path)
+    return SerialPort(path)
+
+
 def ports():
-    """Prefer known USB CDC names; never open or probe devices during scanning."""
+    """Detect USB and Bluetooth serial ports; never open or probe devices during scanning."""
     if os.name == "nt":
         try:
             from serial.tools import list_ports
         except ImportError as exc:
             raise RuntimeError("Windows requires pyserial: python -m pip install pyserial") from exc
-        return [p.device for p in list_ports.comports() if p.vid is not None]
-    patterns = ("/dev/cu.usbmodem*", "/dev/cu.usbserial*", "/dev/cu.wchusbserial*",
-                "/dev/cu.SLAB_USBtoUART*") if os.uname().sysname == "Darwin" else (
-                    "/dev/ttyACM*", "/dev/ttyUSB*")
-    return sorted({p for pattern in patterns for p in glob.glob(pattern)})
+        return [port.device for port in list_ports.comports()
+                if _windows_port_candidate(port)]
+    if os.uname().sysname == "Darwin":
+        return _darwin_ports()
+    return _linux_ports()
 
 
 class SerialPort:
